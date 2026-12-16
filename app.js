@@ -98,7 +98,7 @@
     }
     e.preventDefault();
     try { cv.setPointerCapture(e.pointerId); } catch (x) {}
-    curId = e.pointerId; msg.textContent = '';
+    curId = e.pointerId; msg.textContent = bad ? 'Кнопка застаріла — натисніть нову в боті' : '';   // мертва кнопка: пояснення не зникає
     var t = (e.pointerType === 'pen' || e.pointerType === 'touch') ? e.pointerType : 'mouse';
     var p = pt(e);
     cur = { t: t, p: [p] }; strokes.push(cur); dot(p); upd();
