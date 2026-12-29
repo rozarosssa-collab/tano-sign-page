@@ -3,8 +3,8 @@
    https навмисно: TLS на цих портах немає, але для роутера досить самої спроби зʼєднання. Швидка відмова = порт відповідає, тиша = закритий. */
 (function () {
   'use strict';
-  var $ = function (i) { return document.getElementById(i); }, D = null, O = {}, t0 = Date.now(), Q = [0, 0], WK = !/Chrom(e|ium)\//.test(navigator.userAgent);
-  var ROUNDS = 3, G = [300, 700, 1200], C = [1500, 2500, 3000];   /* G — пауза між портами: стук летить одразу, на відповідь чекати не треба */
+  var $ = function (i) { return document.getElementById(i); }, D = null, O = {}, t0 = Date.now(), Q = [0, 0], RR = [], WK = !/Chrom(e|ium)\//.test(navigator.userAgent);
+  var G = [300, 700, 1200], C = [1500, 2500, 3000];   /* G — пауза між портами: стук летить одразу, на відповідь чекати не треба */
   try {
     var m = /[#&?]d=([0-9a-f]+)\.(\d+)\.(\d+)\.(8|12)\.([A-Za-z0-9_-]+)/.exec(location.hash), z = +m[4], b = atob(m[5].replace(/-/g, '+').replace(/_/g, '/')), h = [], w = function (i) { return b.charCodeAt(i) * 256 + b.charCodeAt(i + 1); };
     for (var i = 0; i + z <= b.length; i += z) h.push([w(i), [2, 3, 4, 5].map(function (j) { return b.charCodeAt(i + j); }).join('.'), w(i + 6)].concat(z === 12 ? [w(i + 8), w(i + 10)] : []));
@@ -25,7 +25,7 @@
     try {
       var pc = new RTCPeerConnection({ iceServers: S.map(function (h) { return { urls: 'turn:' + h[1] + ':' + port + '?transport=tcp', username: 'x', credential: 'x' }; }), iceTransportPolicy: 'relay' });
       pc.createDataChannel('x'); pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).catch(function () {});
-      setTimeout(function () { try { pc.close(); } catch (e) {} }, 2500);
+      setTimeout(function () { try { pc.close(); } catch (e) {} }, WK ? 1500 : 2500);
     } catch (e) {}
   }
   function knock(L, n) {
@@ -48,9 +48,19 @@
     var w = []; for (var z = 0; z < Math.min(n, L.length); z++) w.push(nx());
     return Promise.all(w).then(function () { return bad; });
   }
+  /* iPhone, v6 (29.12, LTE): кожен скасований «стук» звичайним запитом ще довго займає місце, і після ~60 магазинів нові зʼєднання стоять —
+     звідси «не відповіли» цілими низками. Тому стук — лише каналом WebRTC (close() звільняє одразу), звичайними запитами — тільки перевірка */
+  function ios(L, tick, r) {
+    if (r === 2) return waves(L.slice(0, 40), tick, 1).then(function (bad) { return bad.concat(L.slice(40)); });
+    var sz = [20, 10, 0, 10][r], g = [500, 900, 0, 1300][r], n = [30, 20, 0, 20][r], ms = [2500, 3000, 0, 4000][r], bad = [], i = 0;
+    var kn = function (x) { for (var a = 0; a < L.length; a += sz) rtc(L.slice(a, a + sz), L[0].length > 4 ? L[0][3 + x] : D.k[x]); };
+    if (!r) L.slice(0, 3).forEach(function (h) { Q[1]++; touch(h[1], D.k[0], 1200).then(function (f) { if (f) Q[0]++; }); });
+    var nx = function () { if (i >= L.length) return Promise.resolve(); var h = L[i++]; return touch(h[1], h[2], ms).then(function (x) { if (!x) bad.push(h); tick(x); return nx(); }); };
+    kn(0); return wait(g).then(function () { kn(1); return wait(g); }).then(function () { var w = []; for (var z = 0; z < Math.min(n, L.length); z++) w.push(nx()); return Promise.all(w); }).then(function () { return bad; });
+  }
   /* порт 1 усім -> пауза -> порт 2 усім -> пауза -> перевірка всіх разом */
   function run(L, tick, r) {
-    if (WK) return waves(L, tick, r);
+    if (WK) return window.RTCPeerConnection ? ios(L, tick, r) : waves(L, tick, Math.min(r, 2));
     var bad = []; knock(L, 0);
     return wait(G[r]).then(function () { knock(L, 1); return wait(G[r]); }).then(function () {
       return Promise.all(L.map(function (h) { return touch(h[1], h[2], C[r]).then(function (x) { if (!x) bad.push(h); tick(x); }); }));
@@ -61,10 +71,11 @@
   function nos(L) { var o = {}; L.forEach(function (h) { o[h[0]] = 1; }); return Object.keys(o).map(Number); }
   function go() {
     Q = [0, 0]; $('c').textContent = ''; $('r').hidden = $('d').hidden = true; $('t').textContent = 'Відкриваю доступ…'; $('b').style.width = '0';
-    var N = D.h.length, ok = 0, seen = 0, round = 0, all = nos(D.h).length;
+    var N = D.h.length, ok = 0, seen = 0, round = 0, _ = RR.length = 0, all = nos(D.h).length;
     var tick = function (r) { if (r) ok++; if (r || !round) seen++; $('b').style.width = Math.min(100, Math.round(seen / N * 100)) + '%'; if (ok) $('s').textContent = N > 1 ? 'є доступ: ' + ok + ' із ' + N : ''; };
     /* O — магазини, з якими зараз немає звʼязку і в сервера: пробуємо раз, але не чекаємо їх повторно */
-    var step = function (L) { return run(L, tick, round).then(function (bad) {
+    var ROUNDS = WK ? 4 : 3, step = function (L) { return run(L, tick, round).then(function (bad) {
+      RR.push(L.length - bad.length);
       var again = bad.filter(function (h) { return !O[h[0]]; }), rest = bad.filter(function (h) { return O[h[0]]; });
       if (!again.length || ++round >= ROUNDS) return bad;
       return step(again).then(function (b) { return b.concat(rest); }); }); };
@@ -79,7 +90,8 @@
       if (err.length) t.push(ok ? 'Не відкрились: ' + ls(err) + '. Спробуй ще раз.' : 'Спробуй ще раз або з іншої мережі (Wi-Fi чи мобільний).');
       if (off.length) t.push('Немає звʼязку з магазином (світло або інтернет): ' + ls(off) + '.');
       $('s').textContent = t.join('\n');
-      if (err.length) { $('r').hidden = false; $('c').textContent = 'код ' + [WK ? 'i' : 'a', ok + '/' + N, Q.join('/'), navigator.onLine ? 1 : 0, window.RTCPeerConnection ? 1 : 0, Math.round((Date.now() - t0) / 1000)].join('-'); }
+      if (err.length) $('r').hidden = false;
+      { $('c').textContent = 'код ' + [WK ? 'i' : 'a', ok + '/' + N, RR.join('.'), Q.join('/'), navigator.onLine ? 1 : 0, window.RTCPeerConnection ? 1 : 0, Math.round((Date.now() - t0) / 1000)].join('-'); }
     });
   }
   $('r').onclick = function () { t0 = Date.now(); go(); };
