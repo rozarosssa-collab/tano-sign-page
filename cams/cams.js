@@ -35,8 +35,21 @@
       S.slice(0, !R || WK || L.length <= 40 ? S.length : 12).forEach(function (h) { Q[1]++; touch(h[1], p, 1500).then(function (f) { if (f) Q[0]++; }); }); });
   }
   function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  /* iPhone: 29.12 перевірено на живому — по одному магазину всі способи працюють (~0,45 с), а 126 одразу не відповідає ЖОДЕН.
+     Тому хвилями: працює N магазинів водночас, кожне зʼєднання стуку живе лише до наступного кроку */
+  function waves(L, tick, r) {
+    var i = 0, bad = [], g = [350, 700, 1200][r], n = [30, 12, 6][r];
+    function kn(h, x) { Q[1]++; return touch(h[1], h.length > 4 ? h[3 + x] : D.k[x], g).then(function (f) { if (f) Q[0]++; else return; return wait(g); }); }
+    function nx() {
+      if (i >= L.length) return Promise.resolve(); var h = L[i++];
+      return kn(h, 0).then(function () { return kn(h, 1); }).then(function () { return touch(h[1], h[2], [2000, 3000, 4000][r]); }).then(function (x) { if (!x) bad.push(h); tick(x); return nx(); });
+    }
+    var w = []; for (var z = 0; z < Math.min(n, L.length); z++) w.push(nx());
+    return Promise.all(w).then(function () { return bad; });
+  }
   /* порт 1 усім -> пауза -> порт 2 усім -> пауза -> перевірка всіх разом */
   function run(L, tick, r) {
+    if (WK) return waves(L, tick, r);
     var bad = []; knock(L, 0);
     return wait(G[r]).then(function () { knock(L, 1); return wait(G[r]); }).then(function () {
       return Promise.all(L.map(function (h) { return touch(h[1], h[2], C[r]).then(function (x) { if (!x) bad.push(h); tick(x); }); }));
@@ -46,12 +59,13 @@
   function fin() { try { window.Telegram.WebApp.close(); } catch (e) { $('s').textContent = 'Можна закрити це вікно.'; } }
   function nos(L) { var o = {}; L.forEach(function (h) { o[h[0]] = 1; }); return Object.keys(o).map(Number); }
   function go() {
-    Q = [0, 0]; $('c').textContent = ''; $('r').hidden = $('d').hidden = true; $('t').textContent = 'Відкриваю доступ…'; $('b').style.width = '0';
+    window.__fast = null; Q = [0, 0]; $('c').textContent = ''; $('r').hidden = $('d').hidden = true; $('t').textContent = 'Відкриваю доступ…'; $('b').style.width = '0';
     var N = D.h.length, ok = 0, round = 0, all = nos(D.h).length;
-    var tick = function (r) { if (r) ok++; $('b').style.width = Math.round(ok / N * 100) + '%'; if (!round) $('s').textContent = N > 1 ? 'є доступ: ' + ok + ' із ' + N : ''; };
+    var tick = function (r) { if (r) ok++; $('b').style.width = Math.round(ok / N * 100) + '%'; if (r && ok > N * .8 && !window.__fast) { window.__fast = [ok, Date.now() - t0]; $('t').textContent = 'Можна відкривати камери'; $('d').hidden = false; $('d').onclick = fin; }
+      if (!round) $('s').textContent = N > 1 ? 'є доступ: ' + ok + ' із ' + N : ''; };
     var step = function (L) { return run(L, tick, round).then(function (bad) {
       if (!bad.length || ++round >= ROUNDS) return bad;
-      if (ok > N * .6) { window.__fast = [ok, Date.now() - t0]; $('t').textContent = 'Можна відкривати камери'; $('s').textContent = 'є доступ: ' + ok + ' із ' + N + ', добираю решту…'; $('d').hidden = false; $('d').onclick = fin; }
+      if (ok > N * .6) { window.__fast = window.__fast || [ok, Date.now() - t0]; $('t').textContent = 'Можна відкривати камери'; $('s').textContent = 'є доступ: ' + ok + ' із ' + N + ', добираю решту…'; $('d').hidden = false; $('d').onclick = fin; }
       return step(bad); }); };
     step(D.h).then(function (bad) {
       /* порт стуку має мовчати. Якщо майже всі «відповіли» — це відповідає не роутер магазину, а посередник (немає мережі, VPN): «доступу» не вірити */
