@@ -3,12 +3,13 @@
    https навмисно: TLS на цих портах немає, але для роутера досить самої спроби зʼєднання. Швидка відмова = порт відповідає, тиша = закритий. */
 (function () {
   'use strict';
-  var $ = function (i) { return document.getElementById(i); }, D = null, t0 = Date.now(), Q = [0, 0], WK = !/Chrom(e|ium)\//.test(navigator.userAgent);
+  var $ = function (i) { return document.getElementById(i); }, D = null, O = {}, t0 = Date.now(), Q = [0, 0], WK = !/Chrom(e|ium)\//.test(navigator.userAgent);
   var ROUNDS = 3, G = [300, 700, 1200], C = [1500, 2500, 3000];   /* G — пауза між портами: стук летить одразу, на відповідь чекати не треба */
   try {
     var m = /[#&?]d=([0-9a-f]+)\.(\d+)\.(\d+)\.(8|12)\.([A-Za-z0-9_-]+)/.exec(location.hash), z = +m[4], b = atob(m[5].replace(/-/g, '+').replace(/_/g, '/')), h = [], w = function (i) { return b.charCodeAt(i) * 256 + b.charCodeAt(i + 1); };
     for (var i = 0; i + z <= b.length; i += z) h.push([w(i), [2, 3, 4, 5].map(function (j) { return b.charCodeAt(i + j); }).join('.'), w(i + 6)].concat(z === 12 ? [w(i + 8), w(i + 10)] : []));
     if (h.length) D = { n: m[1], k: [+m[2], +m[3]], h: h };
+    ((/[&?]o=([\d-]+)/.exec(location.hash) || [])[1] || '').split('-').forEach(function (x) { if (x) O[+x] = 1; });
   } catch (e) { D = null; }
   /* -> true: порт відповів (хоч відмовою) раніше за ms; false: мовчить */
   function touch(ip, port, ms) {
@@ -59,23 +60,26 @@
   function fin() { try { window.Telegram.WebApp.close(); } catch (e) { $('s').textContent = 'Можна закрити це вікно.'; } }
   function nos(L) { var o = {}; L.forEach(function (h) { o[h[0]] = 1; }); return Object.keys(o).map(Number); }
   function go() {
-    window.__fast = null; Q = [0, 0]; $('c').textContent = ''; $('r').hidden = $('d').hidden = true; $('t').textContent = 'Відкриваю доступ…'; $('b').style.width = '0';
-    var N = D.h.length, ok = 0, round = 0, all = nos(D.h).length;
-    var tick = function (r) { if (r) ok++; $('b').style.width = Math.round(ok / N * 100) + '%'; if (r && ok > N * .8 && !window.__fast) { window.__fast = [ok, Date.now() - t0]; $('t').textContent = 'Можна відкривати камери'; $('d').hidden = false; $('d').onclick = fin; }
-      if (!round) $('s').textContent = N > 1 ? 'є доступ: ' + ok + ' із ' + N : ''; };
+    Q = [0, 0]; $('c').textContent = ''; $('r').hidden = $('d').hidden = true; $('t').textContent = 'Відкриваю доступ…'; $('b').style.width = '0';
+    var N = D.h.length, ok = 0, seen = 0, round = 0, all = nos(D.h).length;
+    var tick = function (r) { if (r) ok++; if (r || !round) seen++; $('b').style.width = Math.min(100, Math.round(seen / N * 100)) + '%'; if (ok) $('s').textContent = N > 1 ? 'є доступ: ' + ok + ' із ' + N : ''; };
+    /* O — магазини, з якими зараз немає звʼязку і в сервера: пробуємо раз, але не чекаємо їх повторно */
     var step = function (L) { return run(L, tick, round).then(function (bad) {
-      if (!bad.length || ++round >= ROUNDS) return bad;
-      if (ok > N * .6) { window.__fast = window.__fast || [ok, Date.now() - t0]; $('t').textContent = 'Можна відкривати камери'; $('s').textContent = 'є доступ: ' + ok + ' із ' + N + ', добираю решту…'; $('d').hidden = false; $('d').onclick = fin; }
-      return step(bad); }); };
+      var again = bad.filter(function (h) { return !O[h[0]]; }), rest = bad.filter(function (h) { return O[h[0]]; });
+      if (!again.length || ++round >= ROUNDS) return bad;
+      return step(again).then(function (b) { return b.concat(rest); }); }); };
     step(D.h).then(function (bad) {
       /* порт стуку має мовчати. Якщо майже всі «відповіли» — це відповідає не роутер магазину, а посередник (немає мережі, VPN): «доступу» не вірити */
       if (Q[1] > 3 && Q[0] > Q[1] * .7 || (Q[1] <= 3 && Q[0] === Q[1] && Q[1])) { bad = D.h; ok = 0; }
-      var B = nos(bad); window.__res = { ok: ok, bad: B, ms: Date.now() - t0 };
-      $('d').hidden = false; $('d').onclick = function () { fin(bad.length ? B : []); };
-      if (!bad.length) { $('t').textContent = '✅ Доступ є'; $('s').textContent = (all > 1 ? all + ' ' + plural(all) + '. ' : '') + 'Можна відкривати камери.'; return; }
-      $('t').textContent = ok ? 'Доступ є не всюди' : 'Доступ не відкрився';
-      $('s').textContent = ok ? 'не відповіли: №' + B.slice(0, 20).join(', №') + (B.length > 20 ? '…' : '') : 'Спробуй ще раз або з іншої мережі (Wi-Fi чи мобільний).';
-      $('r').hidden = false; $('c').textContent = 'код ' + [WK ? 'i' : 'a', ok + '/' + N, Q.join('/'), navigator.onLine ? 1 : 0, window.RTCPeerConnection ? 1 : 0, Math.round((Date.now() - t0) / 1000)].join('-');
+      var B = nos(bad), off = B.filter(function (n) { return O[n]; }), err = B.filter(function (n) { return !O[n]; }), ls = function (A) { return '№' + A.slice(0, 20).join(', №') + (A.length > 20 ? '…' : ''); }, t = [];
+      window.__res = { ok: ok, bad: err, off: off, ms: Date.now() - t0 };
+      $('b').style.width = '100%'; $('d').hidden = false; $('d').onclick = fin;
+      $('t').textContent = ok ? (err.length ? 'Доступ є не всюди' : '✅ Доступ є') : (err.length ? 'Доступ не відкрився' : 'Немає звʼязку з магазином');
+      if (ok) t.push((all > 1 ? (all - B.length) + ' ' + plural(all - B.length) + '. ' : '') + 'Можна відкривати камери.');
+      if (err.length) t.push(ok ? 'Не відкрились: ' + ls(err) + '. Спробуй ще раз.' : 'Спробуй ще раз або з іншої мережі (Wi-Fi чи мобільний).');
+      if (off.length) t.push('Немає звʼязку з магазином (світло або інтернет): ' + ls(off) + '.');
+      $('s').textContent = t.join('\n');
+      if (err.length) { $('r').hidden = false; $('c').textContent = 'код ' + [WK ? 'i' : 'a', ok + '/' + N, Q.join('/'), navigator.onLine ? 1 : 0, window.RTCPeerConnection ? 1 : 0, Math.round((Date.now() - t0) / 1000)].join('-'); }
     });
   }
   $('r').onclick = function () { t0 = Date.now(); go(); };

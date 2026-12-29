@@ -4,7 +4,7 @@ main{width:min(340px,86vw);text-align:center}
 h1{font-size:21px;margin:0 0 18px}
 .bar{height:10px;border-radius:99px;background:var(--tg-theme-secondary-bg-color,#e8e8ea);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:#f4b400}
-p{min-height:1.5em;margin:14px 0}
+p{white-space:pre-line;min-height:1.5em;margin:14px 0}
 button{display:block;width:100%;margin:10px 0 0;padding:13px;border:0;border-radius:12px;font:600 16px/1.2 inherit;font-family:inherit;background:var(--tg-theme-button-color,#f4b400);color:var(--tg-theme-button-text-color,#1b1f24)}
 button[hidden]{display:none}
 small{display:block;margin-top:14px;opacity:.55}
