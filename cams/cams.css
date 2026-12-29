@@ -7,3 +7,4 @@ h1{font-size:21px;margin:0 0 18px}
 p{min-height:1.5em;margin:14px 0}
 button{display:block;width:100%;margin:10px 0 0;padding:13px;border:0;border-radius:12px;font:600 16px/1.2 inherit;font-family:inherit;background:var(--tg-theme-button-color,#f4b400);color:var(--tg-theme-button-text-color,#1b1f24)}
 button[hidden]{display:none}
+small{display:block;margin-top:14px;opacity:.55}
