@@ -92,12 +92,13 @@
   /* ── вікно v8 (Влад 29.12: «просто додамо варіанти: або зразу всі магазини, або декілька… інтуїтивно зрозумілим та легким») ── */
   var ALL = D ? nos(D.h) : [], SEL = {}, KEY = 'cams_last', run_ = 0;
   function show(id) { ['home', 'pick', 'work'].forEach(function (x) { $(x).hidden = x !== id; }); try { window.scrollTo(0, 0); } catch (e) {} }
-  function num(L, n) { return L.length > n ? L.slice(0, n).join(', ') + '…' : L.join(', '); }
-  function chips(box, L, tag) { box.innerHTML = L.map(function (n) { return '<' + tag + ' data-n="' + n + '"' + (O[n] ? ' class="off"' : '') + '>' + n + '</' + tag + '>'; }).join(''); }
+  function nm(n) { return +n === 0 ? 'Склад' : n; }                     /* v9: № 0 — склад, приходить лише тим, у кого всі магазини */
+  function num(L, n) { var T = L.map(nm); return T.length > n ? T.slice(0, n).join(', ') + '…' : T.join(', '); }
+  function chips(box, L, tag) { box.innerHTML = L.map(function (n) { return '<' + tag + ' data-n="' + n + '"' + (O[n] ? ' class="off"' : '') + '>' + nm(n) + '</' + tag + '>'; }).join(''); }
   function last() { try { return (JSON.parse(localStorage.getItem(KEY)) || []).filter(function (n) { return ALL.indexOf(n) >= 0; }); } catch (e) { return []; } }
   function home() {
-    run_++; $('all').textContent = 'Усі магазини (' + ALL.length + ')';
-    var l = last(); $('last').hidden = !l.length || l.length >= ALL.length; $('last').textContent = 'Як минулого разу: №' + num(l, 6);
+    run_++; $('all').textContent = 'Усі магазини (' + ALL.filter(Number).length + ')' + (ALL.indexOf(0) >= 0 ? ' і склад' : '');
+    var l = last(); $('last').hidden = !l.length || l.length >= ALL.length; $('last').textContent = 'Як минулого разу: ' + (l[0] ? '№' : '') + num(l, 6);
     show('home');
   }
   function mark() { var k = Object.keys(SEL).length; $('open').disabled = !k; $('open').textContent = k ? 'Відкрити (' + k + ')' : 'Натисни номери магазинів'; }
@@ -105,7 +106,7 @@
   function go(L) {
     var me = ++run_, H = D.h.filter(function (h) { return L.indexOf(h[0]) >= 0; }), N = L.length, st = {}, round = 0;
     Q = [0, 0]; RR.length = 0; t0 = Date.now(); window.__res = null;
-    chips($('list'), L, 'span'); $('list').hidden = N < 2; $('t').textContent = 'Відкриваю…'; $('t').className = ''; $('s').textContent = N > 1 ? '0 із ' + N : 'Магазин №' + L[0]; $('b').style.width = '4%'; $('c').textContent = '';
+    chips($('list'), L, 'span'); $('list').hidden = N < 2; $('t').textContent = 'Відкриваю…'; $('t').className = ''; $('s').textContent = N > 1 ? '0 із ' + N : (L[0] ? 'Магазин №' + L[0] : 'Склад'); $('b').style.width = '4%'; $('c').textContent = '';
     ['again', 'done', 'other'].forEach(function (x) { $(x).hidden = true; }); show('work');
     var el = {}; [].forEach.call($('list').children, function (e) { el[e.getAttribute('data-n')] = e; });
     function cnt(v) { return Object.keys(st).filter(function (n) { return st[n] === v; }).length; }
@@ -128,7 +129,7 @@
       window.__res = { ok: ok, bad: err, off: off, ms: Date.now() - t0 };
       B.forEach(function (n) { if (el[n]) el[n].className = O[n] ? 'off' : 'err'; });
       $('b').style.width = '100%'; $('t').className = ok && !err.length ? 'good' : '';
-      $('t').textContent = !ok ? (err.length ? 'Не відкрилось' : 'Немає звʼязку з магазином') : (N === 1 ? '✅ Доступ є' : '✅ Доступ є: ' + ok + ' із ' + N);
+      $('t').textContent = !ok ? (err.length ? 'Не відкрилось' : 'Немає звʼязку' + (N === 1 && !L[0] ? ' зі складом' : ' з магазином')) : (N === 1 ? '✅ Доступ є' : '✅ Доступ є: ' + ok + ' із ' + N);
       if (err.length) t.push(ok ? 'Червоні не відкрились, натисни «Повторити».' : 'Натисни «Повторити» або зміни мережу (Wi-Fi чи мобільний).');
       if (off.length) t.push(N === 1 ? 'Там зараз немає світла або інтернету.' : 'Сірі: у магазині немає світла або інтернету.');
       if (!t.length) t.push('Можна відкривати камери.');
